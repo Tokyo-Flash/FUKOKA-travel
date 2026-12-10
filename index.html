@@ -537,9 +537,9 @@
     </section>
   </div>
 
-  <div class="backdrop" id="pwBackdrop">
+  <div class="backdrop" id="pwBackdrop" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
     <div class="modal">
-      <h3>관리자 잠금 해제</h3>
+      <h3 id="pwTitle">관리자 잠금 해제</h3>
       <input type="password" id="pwInput" placeholder="비밀번호 입력" />
       <div class="modal-actions">
         <button class="btn-ghost" id="pwCancel">취소</button>
@@ -548,9 +548,9 @@
     </div>
   </div>
 
-  <div class="backdrop" id="delBackdrop">
+  <div class="backdrop" id="delBackdrop" role="dialog" aria-modal="true" aria-labelledby="delTitle">
     <div class="modal">
-      <h3>이 링크/방문지를 삭제할까요?</h3>
+      <h3 id="delTitle">이 링크/방문지를 삭제할까요?</h3>
       <div id="delTargetText" style="font-size:13px;color:var(--ink-muted);"></div>
       <div class="modal-actions">
         <button class="btn-ghost" id="delCancel">취소</button>
@@ -561,7 +561,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" onerror="window.__leafletFailed=true;"></script>
   <script>
     const OWNER = 'Tokyo-Flash';
     const REPO = 'FUKOKA-travel';
@@ -579,6 +579,16 @@
     let activeCat = '전체';
     let mapFilter = '전체';
     let pendingDeleteId = null;
+    let lastFocusedBeforeModal = null;
+    function openModal(backdropId) {
+      lastFocusedBeforeModal = document.activeElement;
+      document.getElementById(backdropId).classList.add('open');
+    }
+    function closeModal(backdropId) {
+      document.getElementById(backdropId).classList.remove('open');
+      if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) lastFocusedBeforeModal.focus();
+      lastFocusedBeforeModal = null;
+    }
 
     let mapInstance = null;
     let markerLayer = null;
@@ -632,47 +642,74 @@
     }
 
     async function loadData() {
+      let loadFailed = false;
       try {
-        const apiRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/data.json?ref=${BRANCH}&t=${Date.now()}`);
-        if (apiRes.ok) {
-          const json = await apiRes.json();
-          fileSha = json.sha;
-          const bytes = b64ToBytes(json.content.replace(/\n/g, ''));
-          tripData = JSON.parse(new TextDecoder().decode(bytes));
-        } else {
-          const res = await fetch(`./data.json?t=${Date.now()}`);
-          tripData = await res.json();
-        }
-      } catch {
-        const res = await fetch(`./data.json?t=${Date.now()}`);
-        tripData = await res.json();
+        const res = await fetch('./data.json');
+        if (!res.ok) throw new Error('데이터를 불러오지 못했어요 (' + res.status + ')');
+        const parsed = await res.json();
+        if (!parsed || !Array.isArray(parsed.places)) throw new Error('데이터 형식이 올바르지 않아요');
+        tripData = parsed;
+        if (!Array.isArray(tripData.checklist)) tripData.checklist = [];
+        if (!Array.isArray(tripData.stations)) tripData.stations = [];
+      } catch (e) {
+        loadFailed = true;
+        console.error(e);
       }
       render();
       initOrUpdateMap();
+      if (loadFailed) {
+        const area = document.getElementById('contentArea');
+        if (area) area.insertAdjacentHTML('afterbegin', '<div class="quick-card" role="alert" style="text-align:center;color:var(--ink-muted);font-size:13px;">일정 데이터를 불러오지 못했어요. 네트워크를 확인한 뒤 새로고침해 주세요.</div>');
+        showToast('일정 데이터를 불러오지 못했어요');
+      }
+    }
+
+    async function fetchRemoteSha() {
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/data.json?ref=${BRANCH}`);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.sha || null;
     }
 
     async function saveToGitHub() {
       if (!isAdmin || !adminToken) return;
+      if (!fileSha) {
+        fileSha = await fetchRemoteSha();
+        if (!fileSha) throw new Error('최신 파일 정보를 가져오지 못했어요. 다시 시도해 주세요.');
+      }
       const bodyStr = JSON.stringify(tripData, null, 2);
       const bytes = new TextEncoder().encode(bodyStr);
       let bin = '';
       bytes.forEach(b => bin += String.fromCharCode(b));
-      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/data.json`, {
+      const putData = (sha) => fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/data.json`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${adminToken}`,
           'Accept': 'application/vnd.github+json',
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ message: 'Update Fukuoka trip data', content: btoa(bin), sha: fileSha, branch: BRANCH })
+        body: JSON.stringify({ message: 'Update Fukuoka trip data', content: btoa(bin), sha, branch: BRANCH })
       });
+      let res = await putData(fileSha);
+      if (res.status === 409) {
+        const freshSha = await fetchRemoteSha();
+        if (!freshSha || freshSha === fileSha) throw new Error('저장 실패: 409');
+        fileSha = freshSha;
+        res = await putData(fileSha);
+      }
       if (!res.ok) throw new Error('저장 실패: ' + res.status);
       const out = await res.json();
       fileSha = out.content.sha;
     }
 
     function initOrUpdateMap() {
-      if (!window.L) return;
+      if (!window.L) {
+        const el = document.getElementById('tripMap');
+        if (el && !el.querySelector('[data-leaflet-fallback]')) {
+          el.innerHTML = '<div data-leaflet-fallback style="display:grid;place-items:center;height:100%;padding:24px;text-align:center;color:var(--ink-muted);font-size:13px;">지도를 불러오지 못했어요.<br/>네트워크를 확인한 뒤 새로고침해 주세요.</div>';
+        }
+        return;
+      }
       if (!mapInstance) {
         mapInstance = L.map('tripMap').setView([33.5905, 130.3990], 13);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -886,7 +923,7 @@
         pendingDeleteId = del.dataset.del;
         const target = tripData.places.find(p => p.id === pendingDeleteId);
         document.getElementById('delTargetText').textContent = target ? `${target.day} · ${target.name}` : '';
-        document.getElementById('delBackdrop').classList.add('open');
+        openModal('delBackdrop');
       }
     });
 
@@ -904,7 +941,7 @@
         return;
       }
       document.getElementById('pwInput').value = '';
-      document.getElementById('pwBackdrop').classList.add('open');
+      openModal('pwBackdrop');
       setTimeout(() => document.getElementById('pwInput').focus(), 50);
     });
 
@@ -919,7 +956,12 @@
       document.getElementById('adminPanel').classList.add('open');
     }
 
-    document.getElementById('pwCancel').addEventListener('click', () => document.getElementById('pwBackdrop').classList.remove('open'));
+    document.getElementById('pwCancel').addEventListener('click', () => closeModal('pwBackdrop'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (document.getElementById('pwBackdrop').classList.contains('open')) closeModal('pwBackdrop');
+      else if (document.getElementById('delBackdrop').classList.contains('open')) closeModal('delBackdrop');
+    });
     document.getElementById('pwInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -933,7 +975,7 @@
         const secretJson = JSON.parse(await decryptBox(SECRET_BOX, pw));
         try { localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify({ token, secretJson })); } catch {}
         applyAdminState(token, secretJson);
-        document.getElementById('pwBackdrop').classList.remove('open');
+        closeModal('pwBackdrop');
         render();
         showToast('관리자 모드 열림');
       } catch {
@@ -980,14 +1022,14 @@
 
     document.getElementById('delCancel').addEventListener('click', () => {
       pendingDeleteId = null;
-      document.getElementById('delBackdrop').classList.remove('open');
+      closeModal('delBackdrop');
     });
     document.getElementById('delConfirm').addEventListener('click', async () => {
       if (!pendingDeleteId) return;
       const prevSnapshot = JSON.parse(JSON.stringify(tripData));
       tripData.places = tripData.places.filter(p => p.id !== pendingDeleteId);
       pendingDeleteId = null;
-      document.getElementById('delBackdrop').classList.remove('open');
+      closeModal('delBackdrop');
       try {
         await saveToGitHub();
         render();
