@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FUKUOKA · 12.15 – 12.18</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --surface-soft: #efede8;
+      --ink: #171717;
+      --ink-muted: #6e6c66;
+      --line: #e4e1da;
+      --accent: #171717;
+      --accent-text: #ffffff;
+      --ok: #1f7a4c;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      padding-bottom: 72px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 18px 16px 32px; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+    h1 { margin: 2px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+    .sub { font-size: 13px; color: var(--ink-muted); }
+
+    .btn-ghost {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn-ghost.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    .quick-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .quick-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .quick-title { font-size: 14px; font-weight: 700; }
+    .quick-toggle { font-size: 12px; color: var(--ink-muted); }
+    .quick-body { margin-top: 12px; display: grid; gap: 10px; }
+    .quick-body.hidden { display: none; }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg);
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .info-row strong { display: block; font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+    .copy-btn {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      text-decoration: none;
+    }
+    .tip-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      align-items: center;
+    }
+    .tip-pill {
+      background: var(--surface-soft);
+      padding: 5px 10px;
+      border-radius: 999px;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .open-pill-btn {
+      background: var(--ink);
+      color: #fff;
+      text-decoration: none;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .progress-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .bar { height: 6px; background: var(--surface-soft); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--ink); width: 0%; transition: width 0.25s ease; }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-muted);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+    .filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-bottom: 14px;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip {
+      border: none;
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip.active { background: #dcd8cf; color: var(--ink); }
+    .chip.cat-food.active { background: #ffe4d9; color: #9c381a; }
+    .chip.cat-shop.active { background: #e5e2ff; color: #3f3696; }
+    .chip.cat-tour.active { background: #daf0e3; color: #185c37; }
+    .chip.cat-move.active { background: #dfecfb; color: #1b4b82; }
+
+    .day-heading {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin: 18px 2px 8px;
+      letter-spacing: -0.01em;
+    }
+    .list { display: grid; gap: 10px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+      display: grid;
+      gap: 8px;
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+    .card.cat-food { border-left-color: #eea488; }
+    .card.cat-shop { border-left-color: #a69ee8; }
+    .card.cat-tour { border-left-color: #7ec49c; }
+    .card.cat-move { border-left-color: #7fb2e5; }
+    .card.is-done { opacity: 0.56; }
+
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+    .check-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 1.5px solid #c9c4ba;
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-top: 2px;
+      font-size: 13px;
+      color: #fff;
+    }
+    .check-btn.checked { background: var(--ok); border-color: var(--ok); }
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+    .badge {
+      background: var(--surface-soft);
+      color: var(--ink);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge.cat-food { background: #fff0ea; color: #ad4424; }
+    .badge.cat-shop { background: #f1efff; color: #4b42a6; }
+    .badge.cat-tour { background: #eaf6ef; color: #1f6b43; }
+    .badge.cat-move { background: #ecf4fc; color: #225894; }
+
+    .place-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; word-break: keep-all; }
+    .card.is-done .place-name { text-decoration: line-through; }
+    .note { font-size: 13px; color: var(--ink-muted); padding-left: 32px; }
+    .card-actions { display: flex; justify-content: flex-end; gap: 8px; padding-left: 32px; flex-wrap: wrap; }
+    .map-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .del-btn {
+      border: 1px solid #eccaca;
+      background: #fdf4f4;
+      color: #b43c3c;
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Map Section */
+    .map-section {
+      margin-top: 28px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .map-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .map-title { font-size: 15px; font-weight: 800; }
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+    #tripMap {
+      width: 100%;
+      height: 400px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      z-index: 1;
+    }
+    .map-section.fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      margin: 0;
+      border-radius: 0;
+      border: none;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    }
+    .map-section.fullscreen #tripMap {
+      flex: 1;
+      height: auto;
+      min-height: 0;
+    }
+
+    .admin-panel {
+      background: var(--surface);
+      border: 1px solid var(--ink);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: none;
+      gap: 10px;
+    }
+    .admin-panel.open { display: grid; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-grid input, .form-grid select, .admin-panel input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      font-size: 13px;
+      font-family: inherit;
+      background: var(--bg);
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.36);
+      display: none;
+      place-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .backdrop.open { display: grid; }
+    .modal {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+    }
+    .modal h3 { margin: 0; font-size: 16px; }
+    .modal input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 60;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">TRIP GUIDE</div>
+        <h1 id="tripTitle">FUKUOKA</h1>
+        <div class="sub" id="tripDates">2026.12.15 (화) – 12.18 (금)</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-ghost" id="openFullMapBtn">🗺️ 지도</button>
+        <button class="btn-ghost" id="adminBtn">🔒 관리자</button>
+      </div>
+    </header>
+
+    <div class="quick-card">
+      <div class="quick-head" id="quickToggle">
+        <span class="quick-title">숙소 · 항공 · 결제 핵심 메모</span>
+        <span class="quick-toggle" id="quickArrow">접기 ▲</span>
+      </div>
+      <div class="quick-body" id="quickBody">
+        <div class="info-row">
+          <div>
+            <strong>숙소 · T105 텐진 (12/15 17:00 ~ 12/18 10:00)</strong>
+            <span>福岡県福岡市中央区天神3-9-16 (1층 105호)</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button class="copy-btn" data-copy="福岡県福岡市中央区天神3-9-16">주소 복사</button>
+            <a class="copy-btn" href="https://www.google.com/maps/search/?api=1&query=%E7%A6%8F%E5%B2%A1%E7%9C%8C%E7%A6%8F%E5%B2%A1%E5%B8%82%E4%B8%AD%E5%A4%AE%E5%8C%BA%E5%A4%A9%E7%A5%9E3-9-16" target="_blank" rel="noopener">숙소 지도</a>
+          </div>
+        </div>
+        <div class="info-row" id="secretPinRow" style="display:none;">
+          <div>
+            <strong>출입 비밀번호 (관리자 전용)</strong>
+            <span id="secretPinText"></span>
+          </div>
+          <button class="copy-btn" id="copySecretPinBtn" data-copy="">PIN 복사</button>
+        </div>
+        <div class="info-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+          <div>
+            <strong>항공 (PNR: QGPYEW)</strong>
+            <span>12/15 XIY 08:00→PVG→FUK 17:15 · 12/18 FUK 18:15→PVG 19:30</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a class="copy-btn" href="https://www.google.com/search?q=MU2295+flight+status" target="_blank" rel="noopener">MU2295 운항·게이트 ↗</a>
+            <a class="copy-btn" href="https://www.google.com/search?q=MU5087+flight+status" target="_blank" rel="noopener">MU5087 운항·게이트 ↗</a>
+            <a class="copy-btn" href="https://www.google.com/search?q=MU5088+flight+status" target="_blank" rel="noopener">MU5088 운항·게이트 ↗</a>
+          </div>
+        </div>
+        <div class="tip-pills">
+          <span class="tip-pill">💳 토스뱅크 체크 (외화통장·애플페이)</span>
+          <span class="tip-pill">🚇 스이카 2~3천엔 · 하카타→텐진 막차 평일 00:40 (일·공휴일 00:06)</span>
+          <span class="tip-pill">💴 현금 5천~1만엔 · 세븐은행 ATM</span>
+          <span class="tip-pill">📱 비짓재팬 QR 캡처 <a class="open-pill-btn" href="https://services.digital.go.jp/ko/visit-japan-web" target="_blank" rel="noopener">열기 ↗</a></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-box">
+      <div class="progress-top">
+        <span>방문 진행률</span>
+        <span id="progressText">0 / 0</span>
+      </div>
+      <div class="bar"><div class="bar-fill" id="progressBar"></div></div>
+    </div>
+
+    <div class="admin-panel" id="adminPanel">
+      <div style="font-size:13px;font-weight:700;">새 방문지 추가 (GitHub 동기화)</div>
+      <div class="form-grid">
+        <select id="inDay">
+          <option value="12/15 (화)">12/15 (화)</option>
+          <option value="12/16 (수)">12/16 (수)</option>
+          <option value="12/17 (목)">12/17 (목)</option>
+          <option value="12/18 (금)">12/18 (금)</option>
+        </select>
+        <input id="inTime" placeholder="시간 (예: 14:30)" />
+      </div>
+      <div class="form-grid">
+        <input id="inName" placeholder="장소명" />
+        <select id="inCat">
+          <option value="식사">식사</option>
+          <option value="쇼핑·굿즈">쇼핑·굿즈</option>
+          <option value="관광·산책">관광·산책</option>
+          <option value="이동·체크">이동·체크</option>
+        </select>
+      </div>
+      <input id="inQuery" placeholder="구글맵 검색어 (비우면 장소명 사용)" />
+      <input id="inNote" placeholder="메모 (예약/팁/할 일)" />
+      <button class="btn-primary" id="addPlaceBtn">일정에 추가하기</button>
+    </div>
+
+    <div class="tabs" id="dayTabs"></div>
+    <div class="filters" id="catFilters"></div>
+    <div id="contentArea"></div>
+
+    <section class="map-section" id="mapSection">
+      <div class="map-head">
+        <div class="map-title">🗺️ 전체 방문지 &amp; 지하철역 지도</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-ghost" id="fitAllBtn">전체 보기</button>
+          <button class="btn-ghost" id="toggleFullMapBtn">⛶ 전체 화면</button>
+        </div>
+      </div>
+      <div class="filters" id="mapFilters"></div>
+      <div class="map-legend">
+        <span><i class="dot" style="background:#d4a017;"></i>숙소</span>
+        <span><i class="dot" style="background:#2b2b2b;"></i>지하철역</span>
+        <span><i class="dot" style="background:#e06d44;"></i>식사</span>
+        <span><i class="dot" style="background:#7a6fe0;"></i>쇼핑·굿즈</span>
+        <span><i class="dot" style="background:#3da36b;"></i>관광·산책</span>
+        <span><i class="dot" style="background:#468cd6;"></i>이동·체크</span>
+      </div>
+      <div id="tripMap"></div>
+    </section>
+  </div>
+
+  <div class="backdrop" id="pwBackdrop">
+    <div class="modal">
+      <h3>관리자 잠금 해제</h3>
+      <input type="password" id="pwInput" placeholder="비밀번호 입력" />
+      <div class="modal-actions">
+        <button class="btn-ghost" id="pwCancel">취소</button>
+        <button class="btn-primary" id="pwConfirm">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="backdrop" id="delBackdrop">
+    <div class="modal">
+      <h3>이 링크/방문지를 삭제할까요?</h3>
+      <div id="delTargetText" style="font-size:13px;color:var(--ink-muted);"></div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="delCancel">취소</button>
+        <button class="del-btn" id="delConfirm">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const OWNER = 'Tokyo-Flash';
+    const REPO = 'FUKOKA-travel';
+    const BRANCH = 'main';
+    const ADMIN_BOX = {"salt":"IrwvNdJ17KR1Pt/VyCOZKg==","iv":"MR8KouSVL6rzso7+","data":"zipzRmj5chAQtsY6SK8foIYNBjp2E8rZoX6O+yb2c4Ru3X78A1TRm/JgEwmVk9utWry1IqYD+US+5jDsT5rSymwE04QfuDzkN6ng5H400NwVh5+0RMMpVYuuorluvQFS9C2Xt5ZLiOCVzffIZw==","iterations":250000};
+    const SECRET_BOX = {"salt": "4KcCxQFqwJZ7VMjE9yxb8w==", "iv": "6KJmmH6uULV4RTY6", "data": "dk23M4HWg1Iya3/JHeaE27/1O2Q16JOQWjuuPMSIHjFXqpkn/vLoPvci+wPm3SnCzXwHktF/42M0x8zrG5tM/OLBDIeUTeqzQ/1mHNNIW4Eco6FZ1CROsXeHftx+xaZ6JkMwUNkNBN9g2dG+5SARFBPP92YF1B2CNOnskfwSe/pc9Q==", "iterations": 250000};
+    const DONE_KEY = 'fukuoka_done_map_v1';
+
+    let tripData = { places: [], checklist: [], stations: [], hotel: null };
+    let fileSha = null;
+    let adminToken = '';
+    let isAdmin = false;
+    let activeDay = '전체';
+    let activeCat = '전체';
+    let mapFilter = '전체';
+    let pendingDeleteId = null;
+
+    let mapInstance = null;
+    let markerLayer = null;
+    let markerById = {};
+
+    const days = ['전체', '12/15 (화)', '12/16 (수)', '12/17 (목)', '12/18 (금)', '체크리스트'];
+    const cats = ['전체', '식사', '쇼핑·굿즈', '관광·산책', '이동·체크'];
+    const mapFilterOpts = ['전체', '12/15 (화)', '12/16 (수)', '12/17 (목)', '12/18 (금)', '지하철역'];
+    const catClassMap = { '식사': 'cat-food', '쇼핑·굿즈': 'cat-shop', '관광·산책': 'cat-tour', '이동·체크': 'cat-move' };
+    const catColorMap = { '식사': '#e06d44', '쇼핑·굿즈': '#7a6fe0', '관광·산책': '#3da36b', '이동·체크': '#468cd6' };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    }
+    function esc(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+    async function decryptBox(box, pw) {
+      const subtle = window.crypto.subtle;
+      const baseKey = await subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+      const key = await subtle.deriveKey(
+        { name: 'PBKDF2', salt: b64ToBytes(box.salt), iterations: box.iterations, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt']
+      );
+      const plain = await subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(box.iv) }, key, b64ToBytes(box.data));
+      return new TextDecoder().decode(plain);
+    }
+    async function decryptToken(pw) {
+      return decryptBox(ADMIN_BOX, pw);
+    }
+
+    function getDoneMap() {
+      try { return JSON.parse(localStorage.getItem(DONE_KEY) || '{}'); } catch { return {}; }
+    }
+    function setDone(id, val) {
+      const map = getDoneMap();
+      map[id] = val;
+      localStorage.setItem(DONE_KEY, JSON.stringify(map));
+    }
+
+    async function loadData() {
+      try {
+        const apiRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/data.json?ref=${BRANCH}&t=${Date.now()}`);
+        if (apiRes.ok) {
+          const json = await apiRes.json();
+          fileSha = json.sha;
+          const bytes = b64ToBytes(json.content.replace(/\n/g, ''));
+          tripData = JSON.parse(new TextDecoder().decode(bytes));
+        } else {
+          const res = await fetch(`./data.json?t=${Date.now()}`);
+          tripData = await res.json();
+        }
+      } catch {
+        const res = await fetch(`./data.json?t=${Date.now()}`);
+        tripData = await res.json();
+      }
+      render();
+      initOrUpdateMap();
+    }
+
+    async function saveToGitHub() {
+      if (!isAdmin || !adminToken) return;
+      const bodyStr = JSON.stringify(tripData, null, 2);
+      const bytes = new TextEncoder().encode(bodyStr);
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/data.json`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${adminToken}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ message: 'Update Fukuoka trip data', content: btoa(bin), sha: fileSha, branch: BRANCH })
+      });
+      if (!res.ok) throw new Error('저장 실패: ' + res.status);
+      const out = await res.json();
+      fileSha = out.content.sha;
+    }
+
+    function initOrUpdateMap() {
+      if (!window.L) return;
+      if (!mapInstance) {
+        mapInstance = L.map('tripMap').setView([33.5905, 130.3990], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(mapInstance);
+        markerLayer = L.layerGroup().addTo(mapInstance);
+      }
+      markerLayer.clearLayers();
+      markerById = {};
+
+      const bounds = [];
+
+      if (tripData.hotel && tripData.hotel.lat && (mapFilter === '전체' || mapFilter.startsWith('12/'))) {
+        const h = tripData.hotel;
+        const m = L.circleMarker([h.lat, h.lng], {
+          radius: 9, color: '#ffffff', weight: 2, fillColor: '#d4a017', fillOpacity: 1
+        }).bindPopup(`<b>🏨 ${esc(h.name)}</b><br/>${esc(h.address)}<br/>체크인 ${esc(h.checkin)} · 체크아웃 ${esc(h.checkout)}`);
+        m.addTo(markerLayer);
+        bounds.push([h.lat, h.lng]);
+      }
+
+      if (Array.isArray(tripData.stations) && (mapFilter === '전체' || mapFilter === '지하철역')) {
+        tripData.stations.forEach(st => {
+          const m = L.circleMarker([st.lat, st.lng], {
+            radius: 7, color: '#ffffff', weight: 2, fillColor: '#2b2b2b', fillOpacity: 0.95
+          }).bindPopup(`<b>🚇 ${esc(st.name)}</b><br/>${esc(st.note)}`);
+          m.addTo(markerLayer);
+          bounds.push([st.lat, st.lng]);
+        });
+      }
+
+      if (mapFilter !== '지하철역') {
+        tripData.places.forEach(p => {
+          if (!p.lat || !p.lng) return;
+          if (mapFilter !== '전체' && p.day !== mapFilter) return;
+          const color = catColorMap[p.category] || '#555';
+          const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query || p.name + ' Fukuoka')}`;
+          const m = L.circleMarker([p.lat, p.lng], {
+            radius: 7.5, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.95
+          }).bindPopup(`<b>${esc(p.name)}</b><br/><span style="color:#666;">${esc(p.day)} · ${esc(p.time)} · ${esc(p.category)}</span><br/>${esc(p.note || '')}<br/><a href="${mapUrl}" target="_blank" rel="noopener">구글맵 열기 ↗</a>`);
+          m.addTo(markerLayer);
+          markerById[p.id] = m;
+          bounds.push([p.lat, p.lng]);
+        });
+      }
+
+      if (bounds.length) mapInstance.fitBounds(bounds, { padding: [26, 26] });
+    }
+
+    function render() {
+      const doneMap = getDoneMap();
+      const total = tripData.places.length;
+      const doneCount = tripData.places.filter(p => doneMap[p.id] ?? p.done).length;
+      document.getElementById('progressText').textContent = `${doneCount} / ${total} 완료`;
+      document.getElementById('progressBar').style.width = total ? `${Math.round((doneCount / total) * 100)}%` : '0%';
+
+      document.getElementById('dayTabs').innerHTML = days.map(d =>
+        `<button class="tab ${activeDay === d ? 'active' : ''}" data-day="${esc(d)}">${esc(d)}</button>`
+      ).join('');
+
+      document.getElementById('catFilters').style.display = activeDay === '체크리스트' ? 'none' : 'flex';
+      document.getElementById('catFilters').innerHTML = cats.map(c =>
+        `<button class="chip ${catClassMap[c] || ''} ${activeCat === c ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`
+      ).join('');
+
+      document.getElementById('mapFilters').innerHTML = mapFilterOpts.map(f =>
+        `<button class="chip ${mapFilter === f ? 'active' : ''}" data-mapfilter="${esc(f)}">${esc(f)}</button>`
+      ).join('');
+
+      const area = document.getElementById('contentArea');
+
+      if (activeDay === '체크리스트') {
+        area.innerHTML = `<div class="list">` + tripData.checklist.map(item => {
+          const checked = !!doneMap[item.id];
+          return `
+            <div class="card ${checked ? 'is-done' : ''}">
+              <div class="card-top">
+                <div class="card-left">
+                  <button class="check-btn ${checked ? 'checked' : ''}" data-toggle="${esc(item.id)}">${checked ? '✓' : ''}</button>
+                  <div>
+                    <div class="place-name">${esc(item.label)}</div>
+                  </div>
+                </div>
+                ${item.url ? `<a class="map-link" href="${esc(item.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}
+              </div>
+              ${item.note ? `<div class="note">${esc(item.note)}</div>` : ''}
+            </div>`;
+        }).join('') + `</div>`;
+        return;
+      }
+
+      const filtered = tripData.places.filter(p =>
+        (activeDay === '전체' || p.day === activeDay) &&
+        (activeCat === '전체' || p.category === activeCat)
+      );
+
+      if (!filtered.length) {
+        area.innerHTML = `<div class="quick-card" style="text-align:center;color:var(--ink-muted);font-size:13px;">해당 조건의 일정이 없어요.</div>`;
+        return;
+      }
+
+      const grouped = {};
+      filtered.forEach(p => {
+        if (!grouped[p.day]) grouped[p.day] = [];
+        grouped[p.day].push(p);
+      });
+
+      area.innerHTML = Object.entries(grouped).map(([day, list]) => `
+        <div class="day-heading">${esc(day)}</div>
+        <div class="list">
+          ${list.map(p => {
+            const checked = !!(doneMap[p.id] ?? p.done);
+            const cc = catClassMap[p.category] || '';
+            const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query || p.name + ' Fukuoka')}`;
+            return `
+              <div class="card ${cc} ${checked ? 'is-done' : ''}">
+                <div class="card-top">
+                  <div class="card-left">
+                    <button class="check-btn ${checked ? 'checked' : ''}" data-toggle="${esc(p.id)}">${checked ? '✓' : ''}</button>
+                    <div>
+                      <div class="meta"><span>${esc(p.time)}</span><span class="badge ${cc}">${esc(p.category)}</span></div>
+                      <div class="place-name">${esc(p.name)}</div>
+                    </div>
+                  </div>
+                </div>
+                ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
+                <div class="card-actions">
+                  ${isAdmin ? `<button class="del-btn" data-del="${esc(p.id)}">삭제</button>` : ''}
+                  ${p.lat && p.lng ? `<button class="map-link" data-pin="${esc(p.id)}">지도 핀 보기</button>` : ''}
+                  <a class="map-link" href="${mapUrl}" target="_blank" rel="noopener">구글맵 열기 ↗</a>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('quickToggle').addEventListener('click', () => {
+      const body = document.getElementById('quickBody');
+      const arrow = document.getElementById('quickArrow');
+      const hidden = body.classList.toggle('hidden');
+      arrow.textContent = hidden ? '펼치기 ▼' : '접기 ▲';
+    });
+
+    function setFullMap(open) {
+      const sec = document.getElementById('mapSection');
+      const btn = document.getElementById('toggleFullMapBtn');
+      sec.classList.toggle('fullscreen', open);
+      document.body.style.overflow = open ? 'hidden' : '';
+      btn.textContent = open ? '✕ 닫기' : '⛶ 전체 화면';
+      if (open) btn.classList.add('active');
+      else btn.classList.remove('active');
+      setTimeout(() => {
+        if (mapInstance) mapInstance.invalidateSize();
+      }, 120);
+    }
+
+    document.getElementById('openFullMapBtn').addEventListener('click', () => {
+      setFullMap(true);
+    });
+    document.getElementById('toggleFullMapBtn').addEventListener('click', () => {
+      const isFull = document.getElementById('mapSection').classList.contains('fullscreen');
+      setFullMap(!isFull);
+    });
+
+    document.getElementById('fitAllBtn').addEventListener('click', () => {
+      mapFilter = '전체';
+      render();
+      initOrUpdateMap();
+    });
+
+    document.addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('[data-copy]');
+      if (copyBtn) {
+        navigator.clipboard.writeText(copyBtn.dataset.copy);
+        showToast('복사했어요!');
+        return;
+      }
+      const tab = e.target.closest('[data-day]');
+      if (tab) { activeDay = tab.dataset.day; render(); return; }
+      const chip = e.target.closest('[data-cat]');
+      if (chip) { activeCat = chip.dataset.cat; render(); return; }
+      const mf = e.target.closest('[data-mapfilter]');
+      if (mf) { mapFilter = mf.dataset.mapfilter; render(); initOrUpdateMap(); return; }
+      const pinBtn = e.target.closest('[data-pin]');
+      if (pinBtn) {
+        const id = pinBtn.dataset.pin;
+        mapFilter = '전체';
+        render();
+        initOrUpdateMap();
+        setFullMap(true);
+        setTimeout(() => {
+          const m = markerById[id];
+          if (m && mapInstance) {
+            mapInstance.setView(m.getLatLng(), 15);
+            m.openPopup();
+          }
+        }, 250);
+        return;
+      }
+      const tog = e.target.closest('[data-toggle]');
+      if (tog) {
+        const id = tog.dataset.toggle;
+        const map = getDoneMap();
+        setDone(id, !map[id]);
+        render();
+        return;
+      }
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        pendingDeleteId = del.dataset.del;
+        const target = tripData.places.find(p => p.id === pendingDeleteId);
+        document.getElementById('delTargetText').textContent = target ? `${target.day} · ${target.name}` : '';
+        document.getElementById('delBackdrop').classList.add('open');
+      }
+    });
+
+    document.getElementById('adminBtn').addEventListener('click', () => {
+      if (isAdmin) {
+        isAdmin = false; adminToken = '';
+        document.getElementById('adminBtn').textContent = '🔒 관리자';
+        document.getElementById('adminBtn').classList.remove('active');
+        document.getElementById('adminPanel').classList.remove('open');
+        document.getElementById('secretPinRow').style.display = 'none';
+        document.getElementById('secretPinText').textContent = '';
+        document.getElementById('copySecretPinBtn').dataset.copy = '';
+        render();
+        return;
+      }
+      document.getElementById('pwInput').value = '';
+      document.getElementById('pwBackdrop').classList.add('open');
+      setTimeout(() => document.getElementById('pwInput').focus(), 50);
+    });
+
+    document.getElementById('pwCancel').addEventListener('click', () => document.getElementById('pwBackdrop').classList.remove('open'));
+    document.getElementById('pwInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('pwConfirm').click();
+      }
+    });
+    document.getElementById('pwConfirm').addEventListener('click', async () => {
+      const pw = document.getElementById('pwInput').value.trim();
+      try {
+        adminToken = await decryptToken(pw);
+        const secretJson = JSON.parse(await decryptBox(SECRET_BOX, pw));
+        document.getElementById('secretPinText').textContent = secretJson.detail || '';
+        document.getElementById('copySecretPinBtn').dataset.copy = secretJson.doorPin || '';
+        document.getElementById('secretPinRow').style.display = 'flex';
+        isAdmin = true;
+        document.getElementById('pwBackdrop').classList.remove('open');
+        document.getElementById('adminBtn').textContent = '🔓 관리자';
+        document.getElementById('adminBtn').classList.add('active');
+        document.getElementById('adminPanel').classList.add('open');
+        render();
+        showToast('관리자 모드 열림');
+      } catch {
+        showToast('비밀번호가 달라요');
+      }
+    });
+
+    document.getElementById('addPlaceBtn').addEventListener('click', async () => {
+      const name = document.getElementById('inName').value.trim();
+      if (!name) return showToast('장소명을 입력해 주세요');
+      tripData.places.push({
+        id: 'p' + Date.now(),
+        day: document.getElementById('inDay').value,
+        time: document.getElementById('inTime').value.trim() || '시간 미정',
+        name,
+        category: document.getElementById('inCat').value,
+        query: document.getElementById('inQuery').value.trim() || (name + ' Fukuoka'),
+        note: document.getElementById('inNote').value.trim(),
+        done: false
+      });
+      try {
+        await saveToGitHub();
+        document.getElementById('inName').value = '';
+        document.getElementById('inTime').value = '';
+        document.getElementById('inQuery').value = '';
+        document.getElementById('inNote').value = '';
+        render();
+        initOrUpdateMap();
+        showToast('저장 완료!');
+      } catch (e) {
+        showToast(e.message);
+      }
+    });
+
+    document.getElementById('delCancel').addEventListener('click', () => {
+      pendingDeleteId = null;
+      document.getElementById('delBackdrop').classList.remove('open');
+    });
+    document.getElementById('delConfirm').addEventListener('click', async () => {
+      if (!pendingDeleteId) return;
+      tripData.places = tripData.places.filter(p => p.id !== pendingDeleteId);
+      pendingDeleteId = null;
+      document.getElementById('delBackdrop').classList.remove('open');
+      try {
+        await saveToGitHub();
+        render();
+        initOrUpdateMap();
+        showToast('삭제 완료!');
+      } catch (e) {
+        showToast(e.message);
+      }
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
