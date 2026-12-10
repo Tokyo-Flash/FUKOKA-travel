@@ -932,6 +932,7 @@
     document.getElementById('addPlaceBtn').addEventListener('click', async () => {
       const name = document.getElementById('inName').value.trim();
       if (!name) return showToast('장소명을 입력해 주세요');
+      const prevSnapshot = JSON.parse(JSON.stringify(tripData));
       tripData.places.push({
         id: 'p' + Date.now(),
         day: document.getElementById('inDay').value,
@@ -952,6 +953,8 @@
         initOrUpdateMap();
         showToast('저장 완료!');
       } catch (e) {
+        tripData = prevSnapshot;
+        render();
         showToast(e.message);
       }
     });
@@ -962,6 +965,7 @@
     });
     document.getElementById('delConfirm').addEventListener('click', async () => {
       if (!pendingDeleteId) return;
+      const prevSnapshot = JSON.parse(JSON.stringify(tripData));
       tripData.places = tripData.places.filter(p => p.id !== pendingDeleteId);
       pendingDeleteId = null;
       document.getElementById('delBackdrop').classList.remove('open');
@@ -971,6 +975,8 @@
         initOrUpdateMap();
         showToast('삭제 완료!');
       } catch (e) {
+        tripData = prevSnapshot;
+        render();
         showToast(e.message);
       }
     });
