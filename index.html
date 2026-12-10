@@ -565,6 +565,7 @@
     const ADMIN_BOX = {"salt":"IrwvNdJ17KR1Pt/VyCOZKg==","iv":"MR8KouSVL6rzso7+","data":"zipzRmj5chAQtsY6SK8foIYNBjp2E8rZoX6O+yb2c4Ru3X78A1TRm/JgEwmVk9utWry1IqYD+US+5jDsT5rSymwE04QfuDzkN6ng5H400NwVh5+0RMMpVYuuorluvQFS9C2Xt5ZLiOCVzffIZw==","iterations":250000};
     const SECRET_BOX = {"salt": "4KcCxQFqwJZ7VMjE9yxb8w==", "iv": "6KJmmH6uULV4RTY6", "data": "dk23M4HWg1Iya3/JHeaE27/1O2Q16JOQWjuuPMSIHjFXqpkn/vLoPvci+wPm3SnCzXwHktF/42M0x8zrG5tM/OLBDIeUTeqzQ/1mHNNIW4Eco6FZ1CROsXeHftx+xaZ6JkMwUNkNBN9g2dG+5SARFBPP92YF1B2CNOnskfwSe/pc9Q==", "iterations": 250000};
     const DONE_KEY = 'fukuoka_done_map_v1';
+    const ADMIN_STORE_KEY = 'fukuoka_admin_session_v1';
 
     let tripData = { places: [], checklist: [], stations: [], hotel: null };
     let fileSha = null;
@@ -888,6 +889,7 @@
     document.getElementById('adminBtn').addEventListener('click', () => {
       if (isAdmin) {
         isAdmin = false; adminToken = '';
+        try { localStorage.removeItem(ADMIN_STORE_KEY); } catch {}
         document.getElementById('adminBtn').textContent = '🔒 관리자';
         document.getElementById('adminBtn').classList.remove('active');
         document.getElementById('adminPanel').classList.remove('open');
@@ -902,6 +904,17 @@
       setTimeout(() => document.getElementById('pwInput').focus(), 50);
     });
 
+    function applyAdminState(token, secretJson) {
+      adminToken = token;
+      document.getElementById('secretPinText').textContent = (secretJson && secretJson.detail) || '';
+      document.getElementById('copySecretPinBtn').dataset.copy = (secretJson && secretJson.doorPin) || '';
+      document.getElementById('secretPinRow').style.display = 'flex';
+      isAdmin = true;
+      document.getElementById('adminBtn').textContent = '🔓 관리자';
+      document.getElementById('adminBtn').classList.add('active');
+      document.getElementById('adminPanel').classList.add('open');
+    }
+
     document.getElementById('pwCancel').addEventListener('click', () => document.getElementById('pwBackdrop').classList.remove('open'));
     document.getElementById('pwInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -912,22 +925,24 @@
     document.getElementById('pwConfirm').addEventListener('click', async () => {
       const pw = document.getElementById('pwInput').value.trim();
       try {
-        adminToken = await decryptToken(pw);
+        const token = await decryptToken(pw);
         const secretJson = JSON.parse(await decryptBox(SECRET_BOX, pw));
-        document.getElementById('secretPinText').textContent = secretJson.detail || '';
-        document.getElementById('copySecretPinBtn').dataset.copy = secretJson.doorPin || '';
-        document.getElementById('secretPinRow').style.display = 'flex';
-        isAdmin = true;
+        try { localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify({ token, secretJson })); } catch {}
+        applyAdminState(token, secretJson);
         document.getElementById('pwBackdrop').classList.remove('open');
-        document.getElementById('adminBtn').textContent = '🔓 관리자';
-        document.getElementById('adminBtn').classList.add('active');
-        document.getElementById('adminPanel').classList.add('open');
         render();
         showToast('관리자 모드 열림');
       } catch {
         showToast('비밀번호가 달라요');
       }
     });
+
+    try {
+      const savedSession = JSON.parse(localStorage.getItem(ADMIN_STORE_KEY) || 'null');
+      if (savedSession && savedSession.token) {
+        applyAdminState(savedSession.token, savedSession.secretJson);
+      }
+    } catch {}
 
     document.getElementById('addPlaceBtn').addEventListener('click', async () => {
       const name = document.getElementById('inName').value.trim();
